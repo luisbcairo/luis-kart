@@ -45,6 +45,7 @@ button.on{background:#ffd23f;color:#222;border-color:#fff}
 <div id="sd"><div class="lbl">Direção no celular</div><div class="row" id="oI"></div></div>
 <div id="sw"><div class="lbl">Tamanho dos botões</div><div class="row" id="oS"></div></div>
 <button id="go">CORRER</button> <button id="tut">Tutorial</button>
+<div class="row" style="margin-top:12px"><button id="bcfg">⚙️ Configurações</button><button id="brec">🏆 Recordes e conquistas</button></div>
 <div id="help">W acelera · S freia/ré · A/D vira (setas também) · F ou Espaço drift · G item<br>
 <b>Esc</b> ou <b>P</b> pausa · <b>M</b> som<br>
 <b>Controle:</b> A/RT acelera · B/LT freia · X/RB drift · Y/LB item · Start pausa<br>
@@ -69,9 +70,16 @@ button.on{background:#ffd23f;color:#222;border-color:#fff}
 #end h2{margin:0 0 8px;color:#ffd23f;font-size:30px}
 #end table{margin:6px auto 12px;border-collapse:collapse;font-size:15px}#end td{padding:2px 9px;text-align:left}#end tr.me{color:#ffd23f;font-weight:800}
 #end button{margin:4px}
+#pop{position:fixed;inset:0;z-index:7;display:flex;overflow:auto;background:#1d2440f2;touch-action:pan-y}
+#pop .p{margin:auto;padding:18px;width:min(440px,92vw);text-align:center}#pop h2{color:#ffd23f;margin:6px 0}
+#pop label{display:block;margin:12px 0;text-align:left}#pop input{width:100%}
+#pop table{width:100%;border-collapse:collapse;font-size:14px}#pop td{padding:3px 6px;text-align:left}
+#pop .c{text-align:left;padding:7px 10px;margin:5px 0;border-radius:10px;background:#ffffff14;font-size:14px}#pop .c.no{opacity:.5}
+#toast{position:fixed;left:0;right:0;bottom:130px;z-index:8;text-align:center;pointer-events:none}
+#toast span{display:inline-block;background:#ffd23f;color:#222;font-weight:800;border-radius:12px;padding:8px 14px;margin:3px}
 #mute{position:fixed;left:12px;top:84px;z-index:3;padding:4px 10px;font-size:18px}
 </style>
-<div id="end" class="hid"></div><button id="mute" class="hid">🔊</button>
+<div id="end" class="hid"></div><div id="pop" class="hid"></div><div id="toast"></div><button id="mute" class="hid">🔊</button>
 
 <style>
 :root{--b:min(72px,19vw)}
@@ -124,7 +132,7 @@ function prefs(){
  [["gar1",PAINTS.map(x=>[x[0],x[2]]),"p"],["gar2",HATS,"h"]].forEach(([id,list,key])=>{const el=$(id);el.innerHTML="";el.classList.add("gar");
   list.forEach(([n,cost],i)=>{const tag=key+i,has=!cost||own.includes(tag),b=document.createElement("button");b.textContent=has?n:"🔒 "+n+" · "+cost;
    b.className=(opt[key]==i?"on":"")+(has?"":" lock");
-   b.onclick=()=>{if(!has){if(coins<cost)return;save("tq-moedas",coins-cost);save("tq-liberados",[...own,tag])}opt[key]=i;save("tq-visual",[opt.p,opt.h]);sync()};el.appendChild(b)})});
+   b.onclick=()=>{if(!has){if(coins<cost)return;save("tq-stats",stats());save("tq-moedas",coins-cost);save("tq-liberados",[...own,tag]);if(own.length+1>=PAINTS.length+HATS.length-2)award("garagem")}opt[key]=i;save("tq-visual",[opt.p,opt.h]);sync()};el.appendChild(b)})});
  const champ=!!load("tq-campeao");$("mir").classList.toggle("hid",!champ);if(!champ)opt.x=0;
  $("sd").classList.toggle("hid",!matchMedia("(pointer:coarse)").matches);
  preview();
@@ -147,8 +155,9 @@ const SONGS=[
  {bpm:132,root:131,bass:[0,0,3,0,0,6,5,3],lead:[24,24,0,27,0,24,22,0,19,19,0,22,0,25,0,18],w:"square"}];
 let muted=!!load("tq-mudo"),song=null,master=null;
 const hz=(r,n)=>r*Math.pow(2,n/12);
-function out(){if(!master){master=ac.createGain();master.gain.value=muted?0:1;master.connect(ac.destination)}return master}
-function note(f,t,d,type,v){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(out());o.start(t);o.stop(t+d)}
+const vol={m:load("tq-vol-m")??100,e:load("tq-vol-e")??100};let buses=null,sens=load("tq-sens")??100;
+function out(n="e"){if(!master){master=ac.createGain();master.gain.value=muted?0:1;master.connect(ac.destination);buses={};for(const k in vol){buses[k]=ac.createGain();buses[k].gain.value=vol[k]/100;buses[k].connect(master)}}return buses[n]}
+function note(f,t,d,type,v){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(out("m"));o.start(t);o.stop(t+d)}
 function music(){
  if(!ac||!song)return;const S=SONGS[song.t],st=60/S.bpm/2;
  if(song.next<ac.currentTime)song.next=ac.currentTime+.05;
@@ -327,7 +336,48 @@ function next(){
  else if(G.mode=="tutorial")toMenu();
  else launch(G.ti,G.mode);
 }
+const ACH=[["vitoria","Primeira vitória","Vença uma corrida ou campeonato"],["limpa","Pista limpa","Vença uma corrida sem ser atingido"],
+["atalho","Atalheiro","Use o atalho das 4 pistas que têm um"],["drift","Rei do drift","Ganhe 10 turbos de drift em uma prova"],
+["arena","Dono da arena","Vença uma batalha"],["campeao","Campeão casca-grossa","Ganhe o campeonato no Difícil"],["garagem","Colecionador","Libere tudo na Garagem"]];
+function award(id){
+ const got=load("tq-conq")||[];if(got.includes(id))return;save("tq-conq",[...got,id]);
+ const e=document.createElement("div");e.innerHTML="<span>🏅 "+ACH.find(a=>a[0]==id)[1]+"</span>";$("toast").appendChild(e);setTimeout(()=>e.remove(),3500);
+}
+function shortcut(ti){const v=load("tq-atalhos")||[];if(!v.includes(ti)){v.push(ti);save("tq-atalhos",v)}if(v.length>=TRACKS.filter(t=>!t.noCut).length)award("atalho")}
+function stats(){
+ let v=load("tq-stats");if(v)return v;
+ /* quem já jogava começa com o que tem guardado e o que gastou */
+ const own=load("tq-liberados")||[],spent=own.reduce((a,t)=>a+(t[0]=="p"?PAINTS[+t.slice(1)][2]:HATS[+t.slice(1)][1]),0);
+ return{wins:0,races:0,earned:(load("tq-moedas")||0)+spent};
+}
+function record(k){
+ if(G.mode=="tutorial"||G.stored)return;G.stored=true;
+ const v=stats();v.races++;v.earned+=G.got;
+ if(G.mode!="tempo"&&k.rank==1){v.wins++;if(G.mode=="batalha")award("arena");else{award("vitoria");if(!G.hits)award("limpa")}}
+ save("tq-stats",v);
+}
+function closePop(){$("pop").classList.add("hid");sync()}
+function openPop(html){$("pop").innerHTML='<div class="p">'+html+'<p><button id="pc">Voltar</button></p></div>';$("pop").classList.remove("hid");$("pc").onclick=closePop}
+function settings(){
+ const slider=(id,label,v,min,max)=>`<label>${label}: <b id="${id}v">${v}%</b><input type="range" id="${id}" min="${min}" max="${max}" step="5" value="${v}"></label>`;
+ openPop("<h2>Configurações</h2>"+slider("vm","Música",vol.m,0,100)+slider("ve","Efeitos e motor",vol.e,0,100)+slider("vs","Sensibilidade da inclinação",sens,50,200)+'<p><button id="rz">Zerar progresso</button></p>');
+ const bind=(id,f)=>$(id).oninput=e=>{const n=+e.target.value;$(id+"v").textContent=n+"%";f(n)};
+ bind("vm",n=>{vol.m=n;save("tq-vol-m",n);if(buses)buses.m.gain.value=n/100});
+ bind("ve",n=>{vol.e=n;save("tq-vol-e",n);if(buses)buses.e.gain.value=n/100});
+ bind("vs",n=>{sens=n;save("tq-sens",n)});
+ $("rz").onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Apagar recordes, moedas e conquistas? Toque de novo";return}
+  try{Object.keys(localStorage).filter(k=>/^tq-(rec|moedas|liberados|campeao|stats|conq|atalhos|visual)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(x){}
+  opt.p=opt.h=opt.x=0;b.textContent="Progresso zerado";b.disabled=true};
+}
+function records(){
+ const v=stats(),got=load("tq-conq")||[];
+ const best=(i,m)=>{const t=["facil","normal"].map(a=>load("tq-rec-"+i+"-"+a+m)).filter(Boolean).map(x=>x.t);return t.length?fmt(Math.min(...t)):"—"};
+ openPop(`<h2>Recordes</h2><p>🏁 ${v.races} provas · 🥇 ${v.wins} vitórias<br>🪙 ${v.earned} moedas ganhas</p>
+ <table><tr><td><b>Contrarrelógio</b></td><td>Normal</td><td>Espelhada</td></tr>${TRACKS.map((t,i)=>`<tr><td>${t.n}</td><td>${best(i,"")}</td><td>${best(i,"-m")}</td></tr>`).join("")}</table>
+ <h2>Conquistas ${got.length}/${ACH.length}</h2>${ACH.map(a=>`<div class="c ${got.includes(a[0])?"":"no"}">${got.includes(a[0])?"🏅":"🔒"} <b>${a[1]}</b><br>${a[2]}</div>`).join("")}`);
+}
 function showEnd(){
+ record(G.karts[0]);
  const k=G.karts[0],table=rows=>"<table>"+rows.map((r,i)=>`<tr class="${r.me?"me":""}"><td>${i+1}º</td><td>${r.n}</td><td>${r.v}</td></tr>`).join("")+"</table>";
  let title=k.done+"º lugar!",body="",go="Correr de novo";
  $("tip").innerHTML="";
@@ -347,7 +397,7 @@ function showEnd(){
    const last=cup.race==TRACKS.length-1;title=last?(tot[0]==k?"🏆 Campeão!":"Pódio final"):"Corrida "+(cup.race+1)+" de "+TRACKS.length;
    body=(last?`<p style="font-size:22px">🥈 ${tot[1].ch.n} · 🥇 ${tot[0].ch.n} · 🥉 ${tot[2].ch.n}</p>`:"")+table(tot.map(o=>({n:o.ch.n,v:cup.pts[o.id]+" pts",me:o==k})));
    go=last?"Novo campeonato":"Próxima pista";
-   if(last&&tot[0]==k){if(!load("tq-campeao"))body+="<p><b>Liberado: pistas espelhadas!</b></p>";save("tq-campeao",1)}
+   if(last&&tot[0]==k){if(!load("tq-campeao"))body+="<p><b>Liberado: pistas espelhadas!</b></p>";save("tq-campeao",1);if(opt.d=="dificil")award("campeao")}
   }else body=table(order.map(o=>({n:o.ch.n,v:o.done?fmt(o.t):"",me:o==k})));
  }
  if(G.got)body+=`<p>+${G.got} 🪙</p>`;
@@ -370,6 +420,7 @@ function pause(on){
 }
 addEventListener("keydown",e=>{if(e.code.startsWith("Arrow")||e.code=="Space")e.preventDefault();keys[e.code]=true;
  if(e.repeat)return;
+ if(!$("pop").classList.contains("hid")){if(e.code=="Escape"||e.code=="Enter")closePop();return}
  if(e.code=="Enter"&&!G){e.preventDefault();start()}
  else if(e.code=="Enter"&&G&&G.ended>1.2){e.preventDefault();next()}
  if(e.code=="KeyM")setMute(!muted);
@@ -381,13 +432,14 @@ document.querySelectorAll("#touch button").forEach(b=>{const k=b.dataset.k;
  b.onpointerdown=e=>{e.preventDefault();tk[k]=true};
  b.onpointerup=b.onpointercancel=b.onpointerleave=()=>tk[k]=false;b.oncontextmenu=e=>e.preventDefault()});
 $("go").onclick=start;
+$("bcfg").onclick=settings;$("brec").onclick=records;
 $("tut").onclick=()=>{cup=null;launch(0,"tutorial")};
 $("pz").onclick=e=>{e.target.blur();if(G)pause(!G.paused)};
 let pad={},prevPad={},tilt=0,tiltBase=null,asked=false;
 function onTilt(e){
  if(e.gamma===null)return;const a=(screen.orientation&&screen.orientation.angle)||window.orientation||0;
  const v=a==90?e.beta:a==-90||a==270?-e.beta:e.gamma;if(tiltBase===null)tiltBase=v;
- const d=v-tiltBase;tilt=Math.abs(d)<3?0:-Math.max(-1,Math.min(1,d/22));
+ const d=v-tiltBase;tilt=Math.abs(d)<3?0:-Math.max(-1,Math.min(1,d*sens/100/22));
 }
 function askTilt(){
  if(asked)return;asked=true;const D=window.DeviceOrientationEvent;if(!D)return;
@@ -399,8 +451,9 @@ function readPad(){
  const list=navigator.getGamepads?navigator.getGamepads():[],g=[...list].find(x=>x);if(!g)return;
  const b=i=>!!(g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>.35)),x=g.axes[0]||0;
  pad={left:x<-.3||b(14),right:x>.3||b(15),up:b(0)||b(7),down:b(1)||b(6),drift:b(2)||b(5),item:b(3)||b(4),start:b(9)};
- if(pad.start&&!prevPad.start){if(!G)start();else if(G.ended>1.2)toMenu();else pause(!G.paused)}
- else if(pad.up&&!prevPad.up){if(G&&G.ended>1.2)next();else if(G&&G.paused)pause(false)}
+ if(!$("pop").classList.contains("hid")){if((pad.down&&!prevPad.down)||(pad.start&&!prevPad.start))closePop()}
+ else if(pad.start&&!prevPad.start){if(!G)start();else if(G.ended>1.2)toMenu();else pause(!G.paused)}
+ else if($("pop").classList.contains("hid")&&pad.up&&!prevPad.up){if(G&&G.ended>1.2)next();else if(G&&G.paused)pause(false)}
 }
 function input(){
  const K=(...c)=>c.some(x=>keys[x]),touch=!$("touch").classList.contains("hid");
@@ -417,7 +470,7 @@ function spark(x,y,z,color,life,vx=0,vy=0,vz=0,g=0,grow=0,size=1){
 }
 const rnd=a=>(Math.random()-.5)*a;
 function hit(k){
- if(k.inv>0||k.out)return;k.inv=1.6;
+ if(k.inv>0||k.out)return;k.inv=1.6;if(k.id==0&&k.shield<=0)G.hits=(G.hits||0)+1;
  if(k.shield>0){k.shield=0;return}
  if(G.mode=="batalha")pop(k);
  k.spin=1;k.drift=0;k.charge=0;k.boost=0;k.magnet=0;if(k.human>=0)beep(500,.6,"sawtooth",.08,80);
@@ -464,7 +517,7 @@ function step(k,dt){
  if(k.hop)k.hop=Math.max(0,k.hop-dt);
  if(!ai){
   if(drift&&!k.drift&&!k.hop&&Math.abs(steer)>.3&&k.v>20)k.drift=Math.sign(steer);
-  if(k.drift&&(!drift||k.v<15)){if(k.charge>.7){k.boost=Math.max(k.boost,k.charge>1.6?1.4:.7);beep(400,.3,"sawtooth",.07,1100)}k.drift=0;k.charge=0}
+  if(k.drift&&(!drift||k.v<15)){if(k.charge>.7){G.drifts=(G.drifts||0)+1;if(G.drifts==10&&G.mode!="tutorial")award("drift");k.boost=Math.max(k.boost,k.charge>1.6?1.4:.7);beep(400,.3,"sawtooth",.07,1100)}k.drift=0;k.charge=0}
   if(k.drift)k.charge+=dt*st.dr*(steer*k.drift>0?1.25:.8);
  }else k.drift=k.aiDrift||0;
  const s0=S[k.idx],off=Math.hypot(k.x-s0.x,k.z-s0.z);
@@ -497,7 +550,7 @@ function step(k,dt){
  /* atalho */
  const C=G.cut;let ground=null;
  if(C){const t=((k.x-C.ax)*C.dx+(k.z-C.az)*C.dz)/C.len**2,px=C.ax+C.dx*t,pz=C.az+C.dz*t,d=Math.hypot(k.x-px,k.z-pz);
-  if(!k.sc&&!ai&&t>0&&t<.3&&d<5&&off>HALF+.5&&Math.sin(k.h)*C.dx+Math.cos(k.h)*C.dz>0)k.sc=true;
+  if(!k.sc&&!ai&&t>0&&t<.3&&d<5&&off>HALF+.5&&Math.sin(k.h)*C.dx+Math.cos(k.h)*C.dz>0){k.sc=true;shortcut(G.ti)}
   if(k.sc){
    if(t<=0||t>=1){k.sc=false;progress(k,t>=1?C.b:C.a)}
    else{progress(k,Math.round(C.a+(C.b-C.a)*t));ground=0;if(d>4.5){k.x=px+(k.x-px)*4.5/d;k.z=pz+(k.z-pz)*4.5/d;k.v*=1-Math.min(.5,dt*2)}}
@@ -761,6 +814,22 @@ function loop(now){
 {const v=load("tq-botoes");if(v===0||v===1||v===2)opt.s=v;const g=load("tq-visual");if(g){opt.p=g[0];opt.h=g[1]}opt.l=load("tq-leve")?1:0;opt.i=load("tq-incl")?1:0;sync()}
 requestAnimationFrame(loop);
 </script>
-<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<style>#upd{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9;background:#3fbf63;white-space:nowrap}</style>
+<button id="upd" class="hid">🔄 Nova versão · Atualizar</button>
+<script>
+if("serviceWorker" in navigator){
+ let ready=null,asked=false;const b=document.getElementById("upd");
+ navigator.serviceWorker.register("sw.js").then(reg=>{
+  const found=w=>{if(w&&navigator.serviceWorker.controller)ready=w};
+  found(reg.waiting);
+  reg.addEventListener("updatefound",()=>{const w=reg.installing;w.addEventListener("statechange",()=>{if(w.state=="installed")found(w)})});
+  reg.update().catch(()=>{});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)reg.update().catch(()=>{})});
+ }).catch(()=>{});
+ setInterval(()=>b.classList.toggle("hid",!ready||document.getElementById("menu").classList.contains("hid")),500);
+ b.onclick=()=>{asked=true;ready.postMessage("skip")};
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{if(asked)location.reload()});
+}
+</script>
 </body>
 </html>
