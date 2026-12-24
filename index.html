@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1d2440">
-<meta name="claude:search" content="Turbo Quintal é um jogo de corrida de kart arcade em 3D, em estilo de desenho. Corra 3 voltas com drift, turbo e itens, com atalhos, rampas, música própria, contrarrelógio com fantasma e campeonato. Tem três pistas e quatro pilotos originais.">
+<meta name="claude:search" content="Turbo Quintal é um jogo de corrida de kart arcade em 3D, em estilo de desenho. Corra 3 voltas com drift, turbo e itens, com 25 pistas em cinco copas, atalhos, rampas, contrarrelógio com fantasma e modo batalha. Tem três pistas e quatro pilotos originais.">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#1d2440;font-family:system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -37,7 +37,8 @@ button.on{background:#ffd23f;color:#222;border-color:#fff}
 <div class="lbl">Modo</div><div class="row" id="oM"></div>
 <div class="lbl">Rivais</div><div class="row" id="oD"></div>
 <div class="lbl">Ajuda na direção</div><div class="row" id="oA"></div>
-<div class="lbl">Pista</div><div class="row" id="oT"></div>
+<div id="cupw"><div class="lbl">Copa</div><div class="row" id="oK"></div></div>
+<div id="trw"><div class="lbl">Pista</div><div class="row" id="oT"></div></div>
 <div class="lbl">Piloto</div><div class="row" id="oC"></div><div id="stats"></div>
 <div class="lbl">Garagem · <span id="coins">0</span> 🪙</div><div class="row" id="gar1"></div><div class="row" id="gar2"></div>
 <div id="mir"><div class="lbl">Pistas</div><div class="row" id="oX"></div></div>
@@ -102,32 +103,56 @@ const $=id=>document.getElementById(id);
 const LAPS=3,N=600,HALF=9,WALL=15;
 const CHARS=[{n:"Bia Brasa",c:0xe8503a,h:"cap",spd:1,acc:1,dr:1,txt:"Equilibrada"},{n:"Juca Lata",c:0x3aa0e8,h:"bot",spd:1.06,acc:.82,dr:.9,txt:"Muito veloz, arranca devagar"},{n:"Mandi",c:0x3fbf63,h:"cac",spd:.97,acc:1.28,dr:1,txt:"Arranca forte, menos velocidade final"},{n:"Zu Nuvem",c:0xa65be0,h:"nuv",spd:.98,acc:.98,dr:1.4,txt:"Rainha do drift: turbo carrega mais rápido"}];
 const TRACKS=[
- {n:"Quintal da Vó",sky:0x8fd3ff,gr:0x5fb548,road:0x6b6b75,r:[110,122,105,80,100,128,115,95,70,92],prop:"tree"},
- {n:"Duna do Sal",sky:0xffc98a,gr:0xe8c27a,road:0x9a7a62,r:[130,90,75,115,135,100,70,95,125,85,80,110],prop:"rock"},
- {n:"Noite Neon",sky:0x141033,gr:0x26214f,road:0x3a3a55,r:[120,135,85,70,120,95,65,105,140,100,75,90],prop:"neon"},
- {n:"Porto da Ponte",sky:0xa9d8e8,gr:0x6f9a78,road:0x55606b,r:[125,115,95,90,105,135,125,90,80,110],prop:"rock",bridge:1,noCut:1},
- {n:"Fábrica Maluca",sky:0xd9c2b0,gr:0x8a8177,road:0x4e4a52,r:[105,130,110,75,95,125,135,100,72,100,95],prop:"neon",moving:1}];
+ {n:"Quintal da Vó",sky:0x8fd3ff,gr:0x5fb548,road:0x6b6b75,r:[110,122,105,80,100,128,115,95,70,92],prop:"tree",sx:1,sz:1,amp:7,freq:3,song:0,ramps:[.27,.57]},
+ {n:"Duna do Sal",sky:0xffc98a,gr:0xe8c27a,road:0x9a7a62,r:[130,90,75,115,135,100,70,95,125,85,80,110],prop:"rock",sx:1,sz:1,amp:11,freq:2,song:1,ramps:[.21,.62]},
+ {n:"Noite Neon",sky:0x141033,gr:0x26214f,road:0x3a3a55,r:[120,135,85,70,120,95,65,105,140,100,75,90],prop:"neon",sx:1,sz:1,amp:9,freq:4,song:2,ramps:[.3,.77]},
+ {n:"Porto da Ponte",sky:0xa9d8e8,gr:0x6f9a78,road:0x55606b,r:[125,115,95,90,105,135,125,90,80,110],prop:"rock",bridge:[.24,.53],tunnel:[.64,.8],noCut:1,sx:1,sz:1,amp:0,freq:1,song:3,ramps:[.57,.9]},
+ {n:"Fábrica Maluca",sky:0xd9c2b0,gr:0x8a8177,road:0x4e4a52,r:[105,130,110,75,95,125,135,100,72,100,95],prop:"neon",moving:6,sx:1,sz:1,amp:6,freq:3,song:4,ramps:[.22,.72]},
+ {"n":"Praia do Coqueiral","sky":9429247,"gr":15915405,"road":9142128,"r":[135,135,95,106,132,115,107,101,113,121,100,85],"prop":"palm","sx":1.1,"sz":1.0,"amp":5,"freq":2,"song":1,"ramps":[0.43,0.71]},
+ {"n":"Cânion Vermelho","sky":16757626,"gr":13201226,"road":8018512,"r":[66,95,133,112,109,84,75,124,123,111],"prop":"rock","sx":0.97,"sz":0.82,"amp":13,"freq":3,"song":1,"ramps":[0.47,0.91]},
+ {"n":"Oásis Perdido","sky":16769192,"gr":15059070,"road":10257510,"r":[94,118,134,96,70,111,126,111,111,99,94],"prop":"palm","sx":1.06,"sz":0.8,"amp":8,"freq":4,"song":3,"ramps":[0.2,0.59]},
+ {"n":"Vale dos Cactos","sky":16230816,"gr":14262623,"road":8743004,"r":[98,91,100,102,125,109,108,113,80,94,125,123],"prop":"cactus","sx":1.01,"sz":1.09,"amp":10,"freq":3,"song":3,"ramps":[0.14,0.58]},
+ {"n":"Farol da Enseada","sky":10408944,"gr":13615242,"road":6252144,"r":[108,80,100,135,107,86,96,107,96,123,114,85,106],"prop":"palm","sx":1.04,"sz":0.92,"amp":0,"freq":1,"song":0,"ramps":[0.23,0.64],"bridge":[0.3,0.55],"noCut":1},
+ {"n":"Pinheiral Nevado","sky":13230847,"gr":15660283,"road":7173766,"r":[88,118,98,84,106,131,119,78,66,119,133],"prop":"pine","sx":1.08,"sz":1.09,"amp":7,"freq":3,"song":0,"ramps":[0.28,0.85],"ice":1},
+ {"n":"Lago Congelado","sky":12179701,"gr":11130606,"road":9417932,"r":[118,94,83,118,142,103,69,109,103,109],"prop":"crystal","sx":1.1,"sz":0.79,"amp":0,"freq":1,"song":3,"ramps":[0.3,0.77],"ice":1},
+ {"n":"Serra Branca","sky":14412279,"gr":16054524,"road":6055026,"r":[76,78,125,141,121,104,77,100,116,106,98,132,112],"prop":"pine","sx":1.09,"sz":0.89,"amp":14,"freq":3,"song":2,"ramps":[0.22,0.83]},
+ {"n":"Caverna de Cristal","sky":1775160,"gr":2893136,"road":4604010,"r":[110,109,107,90,115,123,107,119,104,112],"prop":"crystal","sx":1.01,"sz":1.01,"amp":5,"freq":2,"song":2,"ramps":[0.16,0.77],"tunnel":[0.3,0.6],"noCut":1},
+ {"n":"Estação Polar","sky":992064,"gr":14411763,"road":5398650,"r":[131,94,90,105,97,108,117,108,113,103,77,92,142],"prop":"pine","sx":1.1,"sz":0.99,"amp":4,"freq":4,"song":4,"ramps":[0.22,0.49],"ice":1,"moving":4},
+ {"n":"Trilha dos Cogumelos","sky":13087743,"gr":5212760,"road":8088154,"r":[106,98,113,82,67,139,133,72,92,116,92,104],"prop":"mushroom","sx":1.1,"sz":1.08,"amp":9,"freq":4,"song":3,"ramps":[0.36,0.69]},
+ {"n":"Mata Fechada","sky":7320474,"gr":3107640,"road":7232584,"r":[124,117,87,66,114,132,92,86,91,90],"prop":"tree","sx":1.08,"sz":0.94,"amp":10,"freq":3,"song":1,"ramps":[0.41,0.74]},
+ {"n":"Cachoeira Azul","sky":10938080,"gr":5020245,"road":6713466,"r":[102,128,108,103,89,92,101,116,142,92,70],"prop":"rock","sx":0.96,"sz":0.88,"amp":0,"freq":1,"song":0,"ramps":[0.29,0.9],"bridge":[0.55,0.8],"noCut":1},
+ {"n":"Pomar Dourado","sky":16767370,"gr":10207050,"road":9074016,"r":[133,109,86,95,140,133,96,78,132,127,96],"prop":"tree","sx":0.96,"sz":1.0,"amp":8,"freq":2,"song":0,"ramps":[0.24,0.69]},
+ {"n":"Gruta Verde","sky":10473648,"gr":4029002,"road":5593166,"r":[107,107,109,111,66,102,139,111,79,74,103],"prop":"mushroom","sx":1.1,"sz":1.04,"amp":6,"freq":3,"song":2,"ramps":[0.14,0.91],"tunnel":[0.55,0.78],"noCut":1},
+ {"n":"Vila das Casinhas","sky":11459839,"gr":8829290,"road":6711923,"r":[99,72,105,116,104,106,114,73,87,126,116,101],"prop":"house","sx":0.95,"sz":0.99,"amp":7,"freq":3,"song":0,"ramps":[0.32,0.88]},
+ {"n":"Centro à Noite","sky":856112,"gr":2303810,"road":3685454,"r":[100,101,90,123,139,108,75,97,114,122,136,101],"prop":"house","sx":1.07,"sz":1.01,"amp":3,"freq":2,"song":4,"ramps":[0.48,0.82],"tunnel":[0.22,0.4],"noCut":1},
+ {"n":"Ponte dos Ventos","sky":2764646,"gr":2831189,"road":4278112,"r":[103,69,123,127,73,106,121,92,89,113,113],"prop":"neon","sx":1.05,"sz":0.85,"amp":0,"freq":1,"song":4,"ramps":[0.16,0.82],"bridge":[0.22,0.48],"tunnel":[0.62,0.76],"noCut":1},
+ {"n":"Canteiro de Obras","sky":16765562,"gr":11569754,"road":6117976,"r":[103,135,137,100,98,134,115,83,109,142,129,87,92],"prop":"rock","sx":1.11,"sz":0.84,"amp":9,"freq":4,"song":4,"ramps":[0.36,0.71],"moving":6},
+ {"n":"Circuito Estelar","sky":460576,"gr":1446458,"road":3091285,"r":[78,73,86,114,113,101,118,120,66,70,140,129],"prop":"crystal","sx":1.11,"sz":1.01,"amp":12,"freq":4,"song":2,"ramps":[0.46,0.77],"moving":3}];
+const CUPS=["Copa Quintal","Copa Sol","Copa Gelo","Copa Floresta","Copa Cidade"];
 const ITEMS={turbo:"🌶️",graxa:"🛢️",bolha:"🫧",vespa:"🐝",ima:"🧲"};
 const PTS=[10,7,5,3,2,1];
 let cup=null;
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const opt={m:"corrida",d:"normal",a:1,t:0,c:0,s:1,x:0,l:0,i:0,p:0,h:0};
+const opt={k:0,m:"corrida",d:"normal",a:1,t:0,c:0,s:1,x:0,l:0,i:0,p:0,h:0};
 
-function choices(id,list,key){const el=$(id);list.forEach(([v,label])=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>{opt[key]=v;sync();if(key=="s")save("tq-botoes",v);if(key=="l")save("tq-leve",v);if(key=="i"){save("tq-incl",v);if(v)askTilt()}};b.dataset.v=v;el.appendChild(b)});el.dataset.k=key}
+function choices(id,list,key){const el=$(id);list.forEach(([v,label])=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>{opt[key]=v;if(key=="k")opt.t=v*5;sync();if(key=="s")save("tq-botoes",v);if(key=="l")save("tq-leve",v);if(key=="i"){save("tq-incl",v);if(v)askTilt()}};b.dataset.v=v;el.appendChild(b)});el.dataset.k=key}
 choices("oM",[["corrida","Corrida"],["tempo","Contrarrelógio"],["camp","Campeonato"],["batalha","Batalha"]],"m");
 choices("oD",[["facil","Fácil"],["normal","Normal"],["dificil","Difícil"]],"d");
 choices("oA",[[1,"Ligada (acelera e corrige)"],[0,"Desligada"]],"a");
 choices("oS",[[0,"Pequenos"],[1,"Médios"],[2,"Grandes"]],"s");
+choices("oK",CUPS.map((n,i)=>[i,n]),"k");
 choices("oT",TRACKS.map((t,i)=>[i,t.n]),"t");
 choices("oC",CHARS.map((c,i)=>[i,c.n]),"c");
-function sync(){["oM","oD","oA","oT","oC","oS","oX","oL","oI"].forEach(id=>{const k=$(id).dataset.k;[...$(id).children].forEach(b=>b.classList.toggle("on",b.dataset.v==String(opt[k])))});prefs()}
+function sync(){["oM","oD","oA","oK","oT","oC","oS","oX","oL","oI"].forEach(id=>{const k=$(id).dataset.k;[...$(id).children].forEach(b=>b.classList.toggle("on",b.dataset.v==String(opt[k])))});prefs()}
 choices("oX",[[0,"Normais"],[1,"Espelhadas"]],"x");
 choices("oL",[[0,"Completo"],[1,"Modo leve"]],"l");
 choices("oI",[[0,"Botões"],[1,"Inclinar o aparelho"]],"i");
 const PAINTS=[["Original",0,0],["Dourado",0xffc52e,30],["Preto",0x262633,50],["Rosa",0xff5fa8,50],["Branco",0xf2f2f7,80]];
 const HATS=[["Sem acessório",0],["Bandeira",25],["Hélice",60],["Coroa",120]];
 function prefs(){
+ [...$("oT").children].forEach((b,i)=>b.classList.toggle("hid",(i/5|0)!=opt.k));
+ $("trw").classList.toggle("hid",opt.m=="camp"||opt.m=="batalha");$("cupw").classList.toggle("hid",opt.m=="batalha");
  const coins=load("tq-moedas")||0,own=load("tq-liberados")||[];$("coins").textContent=coins;
  [["gar1",PAINTS.map(x=>[x[0],x[2]]),"p"],["gar2",HATS,"h"]].forEach(([id,list,key])=>{const el=$(id);el.innerHTML="";el.classList.add("gar");
   list.forEach(([n,cost],i)=>{const tag=key+i,has=!cost||own.includes(tag),b=document.createElement("button");b.textContent=has?n:"🔒 "+n+" · "+cost;
@@ -181,7 +206,7 @@ function mesh(geo,color,x=0,y=0,z=0,parent){const m=new THREE.Mesh(geo,mat(color
 const Box=(a,b,c)=>new THREE.BoxGeometry(a,b,c),Sph=r=>new THREE.SphereGeometry(r,12,10),Cyl=(a,b,h,s=10)=>new THREE.CylinderGeometry(a,b,h,s);
 
 function makeTrack(def,ti,mirror){
- const k=def.r.length,pts=def.r.map((r,i)=>{const a=i/k*Math.PI*2;return new THREE.Vector3((mirror?-1:1)*Math.cos(a)*r*1.5,0,Math.sin(a)*r*1.5)});
+ const k=def.r.length,pts=def.r.map((r,i)=>{const a=i/k*Math.PI*2;return new THREE.Vector3((mirror?-1:1)*Math.cos(a)*r*1.5*def.sx,0,Math.sin(a)*r*1.5*def.sz)});
  const cur=new THREE.CatmullRomCurve3(pts,true,"centripetal"),S=[];
  for(let i=0;i<N;i++){const p=cur.getPointAt(i/N),t=cur.getTangentAt(i/N).normalize();S.push({x:p.x,y:0,z:p.z,tx:t.x,tz:t.z,nx:t.z,nz:-t.x,h:Math.atan2(t.x,t.z)})}
  /* atalho: a corda que mais economiza distância */
@@ -193,10 +218,11 @@ function makeTrack(def,ti,mirror){
    if(j==5&&Math.min(...S.map(q=>Math.hypot(q.x-x,q.z-z)))<HALF+6)ok=false}
   if(ok)cut={a,b,gain,ax:A.x,az:A.z,dx:B.x-A.x,dz:B.z-A.z,len:d}}
  /* relevo: morros suaves, planos na largada e no atalho */
- const amp=[7,11,9,0,6][ti],freq=[3,2,4,1,3][ti];
+ const amp=def.amp,freq=def.freq,inR=(f,q)=>q&&f>q[0]&&f<q[1];
  const flat=i=>{let f=Math.min(1,Math.max(0,(Math.min(i,N-i)-30)/50));if(cut){const d=Math.max(cut.a-i,i-cut.b,0);f*=Math.min(1,d/45)}return f};
  S.forEach((p,i)=>p.y=amp*flat(i)*(.5-.5*Math.cos(i/N*Math.PI*2*freq)));
- if(def.bridge)S.forEach((p,i)=>{const f=i/N,up=Math.max(0,Math.min(1,(f-.24)/.09,(.53-f)/.09));p.y=13*up*up*(3-2*up);p.br=f>.24&&f<.53;p.tu=f>.64&&f<.8});
+ S.forEach((p,i)=>{const f=i/N,B=def.bridge;p.br=inR(f,B);p.tu=inR(f,def.tunnel);
+  if(B){const up=Math.max(0,Math.min(1,(f-B[0])/.09,(B[1]-f)/.09));p.y=13*up*up*(3-2*up)}});
  return{S,cut};
 }
 function ribbon(S,a,b,y,colorFn,ya=1,yb=1,skip){
@@ -210,6 +236,12 @@ function prop(type){
  const g=new THREE.Group(),h=.8+Math.random()*.8;
  if(type=="tree"){mesh(Cyl(.7,.9,4),0x8a5a32,0,2,0,g);mesh(Sph(3.2),0x2f8f3c,0,5.5,0,g);mesh(Sph(2),0x46a84d,1.6,7,0,g)}
  else if(type=="rock"){mesh(new THREE.DodecahedronGeometry(3),0xb5754a,0,1.6,0,g);mesh(new THREE.DodecahedronGeometry(1.6),0xc98d5e,3,1,1,g)}
+ else if(type=="palm"){mesh(Cyl(.45,.7,8),0x9b6b3a,0,4,0,g);for(let i=0;i<6;i++){const a=i*1.047,l=mesh(Box(4.2,.2,1.3),0x2f9e4f,Math.cos(a)*1.9,7.8,Math.sin(a)*1.9,g);l.rotation.y=-a;l.rotation.z=-.28}mesh(Sph(.6),0x8a5a32,0,7.7,0,g)}
+ else if(type=="cactus"){mesh(Cyl(.9,1,6),0x3b8f4c,0,3,0,g);for(const d of[-1,1]){mesh(Box(1.8,.8,.8),0x3b8f4c,d*1.4,2.8+d*.6,0,g);mesh(Cyl(.45,.45,2.4),0x3b8f4c,d*2.1,3.8+d*.6,0,g)}mesh(Sph(.5),0xff7eb6,0,6.3,0,g)}
+ else if(type=="pine"){mesh(Cyl(.5,.6,2),0x7a5232,0,1,0,g);for(let i=0;i<3;i++){mesh(new THREE.ConeGeometry(3.2-i*.8,3,9),0x2e6b4f,0,3+i*1.8,0,g)}mesh(new THREE.ConeGeometry(.9,1.2,9),0xffffff,0,8,0,g)}
+ else if(type=="crystal"){const c=[0x7fe8ff,0xc79bff,0x9fffd0][Math.random()*3|0];for(const[x,h2,z]of[[0,8,0],[1.8,5,.6],[-1.5,4,-.8]]){const m=mesh(new THREE.OctahedronGeometry(1.3),c,x,h2*.45,z,g);m.scale.y=h2/2.6}}
+ else if(type=="mushroom"){mesh(Cyl(.8,1.1,4),0xf3e6cf,0,2,0,g);const c=[0xe8503a,0xf28c28,0x9a5be0][Math.random()*3|0],cap=mesh(Sph(3),c,0,4.6,0,g);cap.scale.y=.55;for(let i=0;i<5;i++)mesh(Sph(.4),0xffffff,Math.cos(i*1.26)*1.9,5.8,Math.sin(i*1.26)*1.9,g)}
+ else if(type=="house"){const c=[0xf2c14e,0xe8715a,0x6fb7d6,0xd98cc0][Math.random()*4|0];mesh(Box(5,4,4.5),c,0,2,0,g);const roof=mesh(new THREE.ConeGeometry(4,2.6,4),0x8c3b32,0,5.3,0,g);roof.rotation.y=.785;mesh(Box(1.1,2,.2),0x5a3b28,0,1,2.3,g);for(const x of[-1.5,1.5])mesh(Box(.9,.9,.2),0xfff2a8,x,2.6,2.3,g)}
  else{const c=[0xff4fd8,0x39e6ff,0xffe14f][Math.random()*3|0];mesh(Box(1,9,1),0x4a4580,0,4.5,0,g);const t=new THREE.Mesh(new THREE.TorusGeometry(2,.4,8,20),new THREE.MeshBasicMaterial({color:c}));t.position.y=10;g.add(t)}
  g.scale.setScalar(h);return g;
 }
@@ -240,7 +272,7 @@ function start(){
  if(!renderer)return;
  if(opt.i)askTilt();
  if(opt.m=="batalha"){cup=null;launchBattle()}
- else if(opt.m=="camp"){cup={race:0,pts:[0,0,0,0,0,0]};launch(0)}else{cup=null;launch(opt.t)}
+ else if(opt.m=="camp"){cup={race:0,first:opt.k*5,pts:[0,0,0,0,0,0]};launch(cup.first)}else{cup=null;launch(opt.t)}
 }
 function clouds(scene){
  if(opt.l)return;const m=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,fog:false});
@@ -278,18 +310,20 @@ function launch(ti,forced){
  }
  if(def.bridge){
   /* água, pilares e guarda-corpo */
-  const mid=S[N*.385|0],water=new THREE.Mesh(new THREE.CircleGeometry(55,40),mat(0x2f86c4));water.rotation.x=-Math.PI/2;water.position.set(mid.x,-.08,mid.z);scene.add(water);
-  for(let i=N*.24|0;i<N*.53;i++){const q=S[i];for(const d of[-1,1]){const x=q.x+q.nx*d*(HALF+1.9),z=q.z+q.nz*d*(HALF+1.9);
+  const [b0,b1]=def.bridge,mid=S[N*(b0+b1)/2|0],water=new THREE.Mesh(new THREE.CircleGeometry(55,40),mat(0x2f86c4));water.rotation.x=-Math.PI/2;water.position.set(mid.x,-.08,mid.z);scene.add(water);
+  for(let i=N*b0|0;i<N*b1;i++){const q=S[i];for(const d of[-1,1]){const x=q.x+q.nx*d*(HALF+1.9),z=q.z+q.nz*d*(HALF+1.9);
     if(i%3==0){const m=mesh(Box(.5,2,.5),0xc4432b,x,q.y+1,z,scene);m.rotation.y=q.h}
     const rail=mesh(Box(.3,.3,3),0xffffff,x,q.y+2,z,scene);rail.rotation.order="YXZ";rail.rotation.y=q.h;rail.rotation.x=-Math.atan2(S[i+1].y-S[i-1].y,Math.hypot(S[i+1].x-S[i-1].x,S[i+1].z-S[i-1].z));
     if(i%16==0&&q.y>3)mesh(Cyl(1,1.3,q.y),0x8a8f99,x,q.y/2,z,scene)}}
+ }
+ if(def.tunnel){
   /* túnel */
-  for(let i=N*.64|0;i<N*.8;i+=3){const q=S[i],g=new THREE.Group();g.position.set(q.x,q.y,q.z);g.rotation.y=q.h;scene.add(g);
+  for(let i=N*def.tunnel[0]|0;i<N*def.tunnel[1];i+=3){const q=S[i],g=new THREE.Group();g.position.set(q.x,q.y,q.z);g.rotation.y=q.h;scene.add(g);
     const c=i%18<9?0x6d5f57:0x5d514a;for(const x of[-HALF-2.6,HALF+2.6])mesh(Box(1.6,11,5.4),c,x,5.5,0,g);mesh(Box(HALF*2+7,1.4,i%9?3.4:5.4),c,0,11.5,0,g);
     if(i%18<3)for(const x of[-HALF-1.6,HALF+1.6]){const l=new THREE.Mesh(Sph(.5),new THREE.MeshBasicMaterial({color:0xffe14f}));l.position.set(x,7,0);g.add(l)}}
  }
  const obstacles=[];
- if(def.moving)for(const[f,ph]of[[.13,0],[.31,2],[.47,4],[.63,1],[.81,3],[.92,5]]){const i=f*N|0,g=new THREE.Group();mesh(Box(3.4,3.4,3.4),0xd9952b,0,1.7,0,g);mesh(Box(3.6,.5,3.6),0x222222,0,1.7,0,g);scene.add(g);obstacles.push({m:g,i,ph,lat:0})}
+ if(def.moving)for(const[f,ph]of[[.13,0],[.31,2],[.47,4],[.63,1],[.81,3],[.92,5]].slice(0,def.moving)){const i=f*N|0,g=new THREE.Group();mesh(Box(3.4,3.4,3.4),0xd9952b,0,1.7,0,g);mesh(Box(3.6,.5,3.6),0x222222,0,1.7,0,g);scene.add(g);obstacles.push({m:g,i,ph,lat:0})}
  scene.add(ribbon(S,-.25,.25,.06,i=>i%12<6?0xffe98a:def.road));
  const s0=S[0],line=new THREE.Group();line.position.set(s0.x,0,s0.z);line.rotation.y=s0.h;scene.add(line);
  for(let i=0;i<12;i++)for(let j=0;j<2;j++)mesh(Box(1.5,.1,1.5),(i+j)%2?0x111111:0xffffff,-8.25+i*1.5,.1,j*1.5,line);
@@ -302,10 +336,10 @@ function launch(ti,forced){
  }
  const pads=[],ramps=[];
  for(const[f,o]of[[.09,-4],[.34,4],[.72,0]]){const i=f*N|0,g=onRoad(i,o,.12);for(let j=0;j<3;j++){const m=new THREE.Mesh(Box(4.5,.08,.9),new THREE.MeshBasicMaterial({color:j%2?0xffd23f:0xff7a1a}));m.position.z=j*1.3-1.3;g.add(m)}pads.push({i,o})}
- for(const f of[[.27,.57],[.21,.62],[.3,.77],[.57,.9],[.22,.72]][ti]){const i=f*N|0,g=onRoad(i,0),m=mesh(Box(12,.5,5),0xf28c28,0,.6,0,g);m.rotation.x=-.24;mesh(Box(12,.55,.6),0xffffff,0,1.2,2.3,g);ramps.push({i,o:0})}
+ for(const f of def.ramps){const i=f*N|0,g=onRoad(i,0),m=mesh(Box(12,.5,5),0xf28c28,0,.6,0,g);m.rotation.x=-.24;mesh(Box(12,.55,.6),0xffffff,0,1.2,2.3,g);ramps.push({i,o:0})}
  for(let i=0,tries=0;i<(opt.l?60:170)&&tries<1400;tries++){const q=S[Math.random()*N|0],o=(Math.random()<.5?-1:1)*(WALL+9+Math.random()*45),x=q.x+q.nx*o,z=q.z+q.nz*o;
   if(S.some(w=>(w.x-x)**2+(w.z-z)**2<(WALL+8)**2))continue;
-  if(def.bridge){const m=S[N*.385|0];if(Math.hypot(x-m.x,z-m.z)<60)continue}
+  if(def.bridge){const m=S[N*(def.bridge[0]+def.bridge[1])/2|0];if(Math.hypot(x-m.x,z-m.z)<60)continue}
   if(cut){const t=Math.max(0,Math.min(1,((x-cut.ax)*cut.dx+(z-cut.az)*cut.dz)/cut.len**2));if(Math.hypot(x-cut.ax-cut.dx*t,z-cut.az-cut.dz*t)<11)continue}
   const pr=prop(def.prop);pr.position.set(x,0,z);scene.add(pr);i++}
  for(let i=60;i<N;i+=70){if(S[i].br||S[i].tu)continue;const g=onRoad(i,(i%140?1:-1)*(WALL-1));mesh(Box(.3,4,.3),0x555566,0,2,0,g);mesh(Box(4,2,.3),[0xe8503a,0x3aa0e8,0x3fbf63][i%3],0,4.5,0,g)}
@@ -324,7 +358,7 @@ function launch(ti,forced){
  const fx=particles(scene);
  G={coins,got:0,wrong:0,lastLap:0,banner:0,S,cut,scene,karts,boxes,pads,ramps,obstacles,lesson:0,paused:false,went:false,puddles:[],shots:[],fx,fxi:0,time:-3.2,last:performance.now(),finished:0,views:[],def,ti,mode,key,best,ghost,rec:[],count:4,eng:null,ended:0};
  hud(karts[0]);
- G.eng=engine();song={t:ti,i:0,next:0};
+ G.eng=engine();song={t:def.song,i:0,next:0};
  begin();
 }
 function stop(){$("tip").innerHTML="";if(G&&G.eng)G.eng.o.stop();G=null;song=null}
@@ -332,18 +366,18 @@ function toMenu(){stop();cup=null;$("menu").classList.remove("hid");$("huds").in
 function next(){
  if(!G)return;
  if(G.mode=="batalha")launchBattle();
- else if(G.mode=="camp"){if(cup.race<TRACKS.length-1){cup.race++;launch(cup.race)}else start()}
+ else if(G.mode=="camp"){if(cup.race<4){cup.race++;launch(cup.first+cup.race)}else start()}
  else if(G.mode=="tutorial")toMenu();
  else launch(G.ti,G.mode);
 }
 const ACH=[["vitoria","Primeira vitória","Vença uma corrida ou campeonato"],["limpa","Pista limpa","Vença uma corrida sem ser atingido"],
-["atalho","Atalheiro","Use o atalho das 4 pistas que têm um"],["drift","Rei do drift","Ganhe 10 turbos de drift em uma prova"],
+["atalho","Atalheiro","Use o atalho em 4 pistas diferentes"],["drift","Rei do drift","Ganhe 10 turbos de drift em uma prova"],
 ["arena","Dono da arena","Vença uma batalha"],["campeao","Campeão casca-grossa","Ganhe o campeonato no Difícil"],["garagem","Colecionador","Libere tudo na Garagem"]];
 function award(id){
  const got=load("tq-conq")||[];if(got.includes(id))return;save("tq-conq",[...got,id]);
  const e=document.createElement("div");e.innerHTML="<span>🏅 "+ACH.find(a=>a[0]==id)[1]+"</span>";$("toast").appendChild(e);setTimeout(()=>e.remove(),3500);
 }
-function shortcut(ti){const v=load("tq-atalhos")||[];if(!v.includes(ti)){v.push(ti);save("tq-atalhos",v)}if(v.length>=TRACKS.filter(t=>!t.noCut).length)award("atalho")}
+function shortcut(ti){const v=load("tq-atalhos")||[];if(!v.includes(ti)){v.push(ti);save("tq-atalhos",v)}if(v.length>=4)award("atalho")}
 function stats(){
  let v=load("tq-stats");if(v)return v;
  /* quem já jogava começa com o que tem guardado e o que gastou */
@@ -373,7 +407,7 @@ function records(){
  const v=stats(),got=load("tq-conq")||[];
  const best=(i,m)=>{const t=["facil","normal"].map(a=>load("tq-rec-"+i+"-"+a+m)).filter(Boolean).map(x=>x.t);return t.length?fmt(Math.min(...t)):"—"};
  openPop(`<h2>Recordes</h2><p>🏁 ${v.races} provas · 🥇 ${v.wins} vitórias<br>🪙 ${v.earned} moedas ganhas</p>
- <table><tr><td><b>Contrarrelógio</b></td><td>Normal</td><td>Espelhada</td></tr>${TRACKS.map((t,i)=>`<tr><td>${t.n}</td><td>${best(i,"")}</td><td>${best(i,"-m")}</td></tr>`).join("")}</table>
+ <table><tr><td><b>Contrarrelógio</b></td><td>Normal</td><td>Espelhada</td></tr>${TRACKS.map((t,i)=>(i%5?"":`<tr><td colspan="3" style="color:#ffd23f;font-weight:700">${CUPS[i/5]}</td></tr>`)+`<tr><td>${t.n}</td><td>${best(i,"")}</td><td>${best(i,"-m")}</td></tr>`).join("")}</table>
  <h2>Conquistas ${got.length}/${ACH.length}</h2>${ACH.map(a=>`<div class="c ${got.includes(a[0])?"":"no"}">${got.includes(a[0])?"🏅":"🔒"} <b>${a[1]}</b><br>${a[2]}</div>`).join("")}`);
 }
 function showEnd(){
@@ -394,7 +428,7 @@ function showEnd(){
   if(G.mode=="camp"){
    order.forEach((o,i)=>cup.pts[o.id]+=PTS[i]);
    const tot=[...G.karts].sort((a,b)=>cup.pts[b.id]-cup.pts[a.id]||a.rank-b.rank);
-   const last=cup.race==TRACKS.length-1;title=last?(tot[0]==k?"🏆 Campeão!":"Pódio final"):"Corrida "+(cup.race+1)+" de "+TRACKS.length;
+   const last=cup.race==4;title=last?(tot[0]==k?"🏆 Campeão!":"Pódio final"):"Corrida "+(cup.race+1)+" de 5";
    body=(last?`<p style="font-size:22px">🥈 ${tot[1].ch.n} · 🥇 ${tot[0].ch.n} · 🥉 ${tot[2].ch.n}</p>`:"")+table(tot.map(o=>({n:o.ch.n,v:cup.pts[o.id]+" pts",me:o==k})));
    go=last?"Novo campeonato":"Próxima pista";
    if(last&&tot[0]==k){if(!load("tq-campeao"))body+="<p><b>Liberado: pistas espelhadas!</b></p>";save("tq-campeao",1);if(opt.d=="dificil")award("campeao")}
@@ -546,7 +580,9 @@ function step(k,dt){
  k.v=Math.max(-10,k.v);
  const turn=k.drift&&!ai?k.drift*(1.55+steer*k.drift*.75):steer*1.9;
  k.h+=turn*dt*Math.max(-1,Math.min(1,k.v/18))*(k.air?.5:1);
- k.x+=Math.sin(k.h)*k.v*dt;k.z+=Math.cos(k.h)*k.v*dt;
+ /* no gelo o kart demora a ir para onde aponta */
+ if(G.def.ice&&!ai&&!k.air)k.mh=(k.mh??k.h)+wrapA(k.h-(k.mh??k.h))*Math.min(1,dt*3.2);else k.mh=k.h;
+ k.x+=Math.sin(k.mh)*k.v*dt;k.z+=Math.cos(k.mh)*k.v*dt;
  /* atalho */
  const C=G.cut;let ground=null;
  if(C){const t=((k.x-C.ax)*C.dx+(k.z-C.az)*C.dz)/C.len**2,px=C.ax+C.dx*t,pz=C.az+C.dz*t,d=Math.hypot(k.x-px,k.z-pz);
@@ -762,7 +798,7 @@ function preview(){
  }catch(e){}
  const c=$("pt").getContext("2d");c.clearRect(0,0,320,220);c.lineCap=c.lineJoin="round";c.font="bold 18px system-ui";c.textAlign="center";c.fillStyle="#fff";
  if(opt.m=="batalha"){c.strokeStyle="#ffd23f";c.lineWidth=8;c.beginPath();c.arc(160,100,80,0,7);c.stroke();c.fillText("Arena",160,210);return}
- if(opt.m=="camp"){c.font="60px system-ui";c.fillText("🏆",160,120);c.font="bold 18px system-ui";c.fillText(TRACKS.length+" pistas",160,180);return}
+ if(opt.m=="camp"){c.font="60px system-ui";c.fillText("🏆",160,120);c.font="bold 18px system-ui";c.fillText(CUPS[opt.k]+" · 5 pistas",160,180);return}
  const{S,cut}=makeTrack(TRACKS[opt.t],opt.t,opt.x);
  const xs=S.map(q=>q.x),zs=S.map(q=>q.z),a=Math.min(...xs),b=Math.max(...xs),d=Math.min(...zs),e=Math.max(...zs),sc=Math.min(280/(b-a),160/(e-d));
  const X=x=>160+(x-(a+b)/2)*sc,Y=z=>98-(z-(d+e)/2)*sc;
