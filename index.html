@@ -469,7 +469,7 @@ $("go").onclick=start;
 $("bcfg").onclick=settings;$("brec").onclick=records;
 $("tut").onclick=()=>{cup=null;launch(0,"tutorial")};
 $("pz").onclick=e=>{e.target.blur();if(G)pause(!G.paused)};
-let pad={},prevPad={},tilt=0,tiltBase=null,asked=false;
+let padBlocked=false,pad={},prevPad={},tilt=0,tiltBase=null,asked=false;
 function onTilt(e){
  if(e.gamma===null)return;const a=(screen.orientation&&screen.orientation.angle)||window.orientation||0;
  const v=a==90?e.beta:a==-90||a==270?-e.beta:e.gamma;if(tiltBase===null)tiltBase=v;
@@ -482,7 +482,9 @@ function askTilt(){
 }
 function readPad(){
  prevPad=pad;pad={};
- const list=navigator.getGamepads?navigator.getGamepads():[],g=[...list].find(x=>x);if(!g)return;
+ if(padBlocked||!navigator.getGamepads)return;
+ let list;try{list=navigator.getGamepads()}catch(e){padBlocked=true;return}
+ const g=[...list].find(x=>x);if(!g)return;
  const b=i=>!!(g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>.35)),x=g.axes[0]||0;
  pad={left:x<-.3||b(14),right:x>.3||b(15),up:b(0)||b(7),down:b(1)||b(6),drift:b(2)||b(5),item:b(3)||b(4),start:b(9)};
  if(!$("pop").classList.contains("hid")){if((pad.down&&!prevPad.down)||(pad.start&&!prevPad.start))closePop()}
